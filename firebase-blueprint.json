@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User fitness profile including activity totals and streaks",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Auth UID of the user" },
+        "displayName": { "type": "string", "description": "Display name of the user" },
+        "photoUrl": { "type": "string", "description": "Profile picture URL" },
+        "bio": { "type": "string", "description": "User bio description" },
+        "totalDistanceKm": { "type": "number", "description": "Lifetime kilometers run" },
+        "totalCalories": { "type": "integer", "description": "Lifetime calories burned" },
+        "totalWorkouts": { "type": "integer", "description": "Total completed workouts" },
+        "weeklyDistanceKm": { "type": "number", "description": "Current week distance in km" },
+        "streakDays": { "type": "integer", "description": "Daily workout streak" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via serverTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp via serverTimestamp" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "totalDistanceKm",
+        "totalCalories",
+        "totalWorkouts",
+        "weeklyDistanceKm",
+        "streakDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Workout": {
+      "title": "Workout",
+      "description": "Recorded run workout session with GPS statistics and AI coaching notes",
+      "type": "object",
+      "properties": {
+        "workoutId": { "type": "string", "description": "Unique workout document ID" },
+        "userId": { "type": "string", "description": "Author UID" },
+        "userName": { "type": "string", "description": "Author display name" },
+        "userPhotoUrl": { "type": "string", "description": "Author avatar URL" },
+        "title": { "type": "string", "description": "Workout title" },
+        "distanceKm": { "type": "number", "description": "Run distance in km" },
+        "durationSeconds": { "type": "integer", "description": "Duration in seconds" },
+        "caloriesBurned": { "type": "integer", "description": "Calories burned in kcal" },
+        "avgPace": { "type": "string", "description": "Average pace e.g. 5:20 /km" },
+        "routePointsJson": { "type": "string", "description": "Serialized GPS coordinates JSON array" },
+        "aiCoachFeedback": { "type": "string", "description": "Real-time AI voice coaching feedback" },
+        "likesCount": { "type": "integer", "description": "Total kudos/likes received" },
+        "likedByUserIds": { "type": "array", "description": "UIDs of users who liked this run" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp via serverTimestamp" }
+      },
+      "required": [
+        "workoutId",
+        "userId",
+        "userName",
+        "title",
+        "distanceKm",
+        "durationSeconds",
+        "caloriesBurned",
+        "avgPace",
+        "likesCount",
+        "likedByUserIds",
+        "createdAt"
+      ]
+    },
+    "MealLog": {
+      "title": "MealLog",
+      "description": "Logged nutrition meal with AI calorie and macro estimations",
+      "type": "object",
+      "properties": {
+        "mealId": { "type": "string", "description": "Unique meal record ID" },
+        "userId": { "type": "string", "description": "Owner UID" },
+        "foodName": { "type": "string", "description": "Recognized meal name" },
+        "calories": { "type": "integer", "description": "Estimated calories (kcal)" },
+        "proteinGrams": { "type": "integer", "description": "Estimated protein (g)" },
+        "carbsGrams": { "type": "integer", "description": "Estimated carbohydrates (g)" },
+        "fatGrams": { "type": "integer", "description": "Estimated fats (g)" },
+        "aiAnalysis": { "type": "string", "description": "AI analysis and nutrition breakdown" },
+        "photoUri": { "type": "string", "description": "Meal photo reference URI" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp via serverTimestamp" }
+      },
+      "required": [
+        "mealId",
+        "userId",
+        "foodName",
+        "calories",
+        "proteinGrams",
+        "carbsGrams",
+        "fatGrams",
+        "aiAnalysis",
+        "createdAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Follower / Friend relationship between users",
+      "type": "object",
+      "properties": {
+        "friendshipId": { "type": "string", "description": "Unique friendship document ID" },
+        "userId": { "type": "string", "description": "UID of following user" },
+        "friendId": { "type": "string", "description": "UID of followed user" },
+        "friendName": { "type": "string", "description": "Name of followed user" },
+        "friendPhotoUrl": { "type": "string", "description": "Photo URL of followed user" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp via serverTimestamp" }
+      },
+      "required": [
+        "friendshipId",
+        "userId",
+        "friendId",
+        "friendName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public user profile and fitness statistics"
+    },
+    "/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/Workout" },
+      "description": "Workout activities feed and runs"
+    },
+    "/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/MealLog" },
+      "description": "Private meal calorie logs"
+    },
+    "/friends/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friendships for activity feed and leaderboard"
+    }
+  }
+}

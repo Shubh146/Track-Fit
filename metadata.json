@@ -1,0 +1,8 @@
+{
+  "name": "Track Fit",
+  "description": "Smart workout and run tracker featuring real-time AI voice coaching, GPS run mapping, meal calorie scanner, friends leaderboard, and lock screen assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

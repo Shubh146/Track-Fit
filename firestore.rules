@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 1000)) &&
+             (!('bio' in data) || data.bio == null || (data.bio is string && data.bio.size() <= 500)) &&
+             (data.totalDistanceKm is number && data.totalDistanceKm >= 0.0) &&
+             (data.totalCalories is int && data.totalCalories >= 0) &&
+             (data.totalWorkouts is int && data.totalWorkouts >= 0) &&
+             (data.weeklyDistanceKm is number && data.weeklyDistanceKm >= 0.0) &&
+             (data.streakDays is int && data.streakDays >= 0);
+    }
+
+    function isValidWorkout(data) {
+      return data.workoutId is string && data.workoutId.size() > 0 && data.workoutId.size() <= 128 &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() > 0 && data.userName.size() <= 100 &&
+             (!('userPhotoUrl' in data) || data.userPhotoUrl == null || (data.userPhotoUrl is string && data.userPhotoUrl.size() <= 1000)) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+             (data.distanceKm is number && data.distanceKm >= 0.0) &&
+             (data.durationSeconds is int && data.durationSeconds >= 0) &&
+             (data.caloriesBurned is int && data.caloriesBurned >= 0) &&
+             data.avgPace is string && data.avgPace.size() <= 50 &&
+             (!('routePointsJson' in data) || data.routePointsJson == null || (data.routePointsJson is string && data.routePointsJson.size() <= 50000)) &&
+             (!('aiCoachFeedback' in data) || data.aiCoachFeedback == null || (data.aiCoachFeedback is string && data.aiCoachFeedback.size() <= 5000)) &&
+             (data.likesCount is int && data.likesCount >= 0) &&
+             data.likedByUserIds is list && data.likedByUserIds.size() <= 500;
+    }
+
+    function isValidMeal(data) {
+      return data.mealId is string && data.mealId.size() > 0 && data.mealId.size() <= 128 &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.foodName is string && data.foodName.size() > 0 && data.foodName.size() <= 120 &&
+             (data.calories is int && data.calories >= 0 && data.calories <= 20000) &&
+             (data.proteinGrams is int && data.proteinGrams >= 0 && data.proteinGrams <= 1000) &&
+             (data.carbsGrams is int && data.carbsGrams >= 0 && data.carbsGrams <= 2000) &&
+             (data.fatGrams is int && data.fatGrams >= 0 && data.fatGrams <= 1000) &&
+             data.aiAnalysis is string && data.aiAnalysis.size() <= 5000 &&
+             (!('photoUri' in data) || data.photoUri == null || (data.photoUri is string && data.photoUri.size() <= 2000));
+    }
+
+    function isValidFriendship(data) {
+      return data.friendshipId is string && data.friendshipId.size() > 0 && data.friendshipId.size() <= 128 &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.friendId is string && data.friendId.size() > 0 && data.friendId.size() <= 128 &&
+             data.friendName is string && data.friendName.size() > 0 && data.friendName.size() <= 100 &&
+             (!('friendPhotoUrl' in data) || data.friendPhotoUrl == null || (data.friendPhotoUrl is string && data.friendPhotoUrl.size() <= 1000));
+    }
+
+    // --- Users Collection ---
+    match /users/{userId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'photoUrl', 'bio', 'totalDistanceKm', 'totalCalories',
+                         'totalWorkouts', 'weeklyDistanceKm', 'streakDays', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Workouts Collection ---
+    match /workouts/{workoutId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(workoutId) &&
+                       incoming().workoutId == workoutId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       isValidWorkout(incoming());
+
+      // Owner update or like/kudos from signed-in user
+      allow update: if isSignedIn() &&
+                       incoming().workoutId == existing().workoutId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidWorkout(incoming()) &&
+                       (
+                         // Owner updating details
+                         (request.auth.uid == existing().userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'aiCoachFeedback', 'routePointsJson'])) ||
+                         // Any signed-in user toggling like/kudos
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedByUserIds']))
+                       );
+
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // --- Meals Collection ---
+    match /meals/{mealId} {
+      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(mealId) &&
+                       incoming().mealId == mealId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       isValidMeal(incoming());
+
+      allow update: if isSignedIn() &&
+                       existing().userId == request.auth.uid &&
+                       incoming().mealId == existing().mealId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidMeal(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'foodName', 'calories', 'proteinGrams', 'carbsGrams', 'fatGrams', 'aiAnalysis', 'photoUri'
+                       ]);
+
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // --- Friends Collection ---
+    match /friends/{friendshipId} {
+      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(friendshipId) &&
+                       incoming().friendshipId == friendshipId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       isValidFriendship(incoming());
+
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+  }
+}
